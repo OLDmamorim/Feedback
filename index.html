@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#183d2d" />
+    <meta
+      name="description"
+      content="Cria imagens verticais com os feedbacks dos clientes, diretamente no telemóvel."
+    />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/app-icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Feedbacks que Importam</title>
+  </head>
+  <body>
+    <main class="feedback-app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">♥</span>
+          <span class="brand-copy">
+            <strong>Feedbacks</strong>
+            <small>que importam</small>
+          </span>
+        </div>
+        <span class="privacy-pill"><span aria-hidden="true">✓</span> Sem uploads</span>
+      </header>
+
+      <section class="workspace" aria-label="Criador de imagens de feedback">
+        <div class="preview-column">
+          <div class="section-heading">
+            <span>Pré-visualização</span>
+            <span class="format-pill">Vertical · 2:3</span>
+          </div>
+
+          <div class="canvas-shell">
+            <canvas
+              id="previewCanvas"
+              width="1024"
+              height="1536"
+              aria-label="Pré-visualização da publicação"
+            ></canvas>
+
+            <label id="emptyUpload" class="empty-upload">
+              <span class="empty-upload-icon" aria-hidden="true">＋</span>
+              <strong>Adiciona o comentário</strong>
+              <small>Toca para escolher da galeria</small>
+              <input
+                class="native-file-input"
+                type="file"
+                accept="image/*"
+                aria-label="Escolher imagem do comentário"
+              />
+            </label>
+
+            <div id="canvasLoading" class="canvas-loading" role="status">
+              A preparar a imagem…
+            </div>
+          </div>
+
+          <p id="gestureHint" class="gesture-hint">
+            <span aria-hidden="true">↔</span>
+            O print fica automaticamente a preencher o retângulo
+          </p>
+        </div>
+
+        <aside class="controls-card">
+          <div class="controls-intro">
+            <span class="sparkle" aria-hidden="true">✦</span>
+            <div>
+              <h1>Cria a imagem em segundos</h1>
+              <p>Escolhe um print, confirma o enquadramento e descarrega.</p>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-title">
+              <span class="step-number">1</span>
+              <div>
+                <strong>Comentário do cliente</strong>
+                <small id="fileName">JPG, PNG ou screenshot</small>
+              </div>
+            </div>
+
+            <label class="secondary-action native-upload-control">
+              <span aria-hidden="true">▧</span>
+              <span id="uploadLabel">Escolher da galeria</span>
+              <input
+                class="native-file-input"
+                type="file"
+                accept="image/*"
+                aria-label="Escolher imagem do comentário"
+              />
+            </label>
+            <p id="uploadError" class="upload-error" role="alert"></p>
+          </div>
+
+          <div id="adjustGroup" class="control-group is-disabled">
+            <div class="control-title compact">
+              <span class="step-number">2</span>
+              <div>
+                <strong>Ajustar</strong>
+                <small id="zoomValue">100% de ampliação</small>
+              </div>
+            </div>
+
+            <div class="zoom-row">
+              <span aria-hidden="true">−</span>
+              <input
+                id="zoomSlider"
+                type="range"
+                min="0.4"
+                max="3"
+                step="0.01"
+                value="1"
+                aria-label="Ampliação do comentário"
+                disabled
+              />
+              <span aria-hidden="true">＋</span>
+            </div>
+
+            <div class="fit-actions">
+              <button id="fitButton" type="button" disabled>↺ Ver inteiro</button>
+              <button id="fillButton" type="button" disabled>⛶ Preencher</button>
+            </div>
+          </div>
+
+          <div class="download-area">
+            <button id="downloadButton" class="download-button" type="button" disabled>
+              <span aria-hidden="true">⇩</span>
+              <span id="downloadLabel">Descarregar imagem</span>
+            </button>
+            <p><span aria-hidden="true">✓</span> O comentário não sai do teu telemóvel</p>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
