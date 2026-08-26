@@ -1,0 +1,307 @@
+"use strict";
+
+const OUTPUT_WIDTH = 1024;
+const OUTPUT_HEIGHT = 1536;
+const REVIEW_AREA = { x: 258, y: 367, width: 674, height: 910, radius: 36 };
+
+const canvas = document.querySelector("#previewCanvas");
+const context = canvas.getContext("2d", { alpha: false });
+const emptyUpload = document.querySelector("#emptyUpload");
+const canvasLoading = document.querySelector("#canvasLoading");
+const gestureHint = document.querySelector("#gestureHint");
+const fileName = document.querySelector("#fileName");
+const uploadLabel = document.querySelector("#uploadLabel");
+const uploadError = document.querySelector("#uploadError");
+const adjustGroup = document.querySelector("#adjustGroup");
+const zoomSlider = document.querySelector("#zoomSlider");
+const zoomValue = document.querySelector("#zoomValue");
+const fitButton = document.querySelector("#fitButton");
+const fillButton = document.querySelector("#fillButton");
+const downloadButton = document.querySelector("#downloadButton");
+const downloadLabel = document.querySelector("#downloadLabel");
+const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
+
+const templateImage = new Image();
+const foregroundImage = new Image();
+let feedbackImage = null;
+let templateReady = false;
+let foregroundReady = false;
+let zoom = 1;
+let offset = { x: 0, y: 0 };
+let objectUrl = null;
+const pointers = new Map();
+let dragStart = null;
+let pinchStart = null;
+
+function clamp(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function roundedRect(ctx, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+function getCoverScale() {
+  if (!feedbackImage) return 1;
+  return Math.max(
+    REVIEW_AREA.width / feedbackImage.naturalWidth,
+    REVIEW_AREA.height / feedbackImage.naturalHeight,
+  );
+}
+
+function constrainOffset(nextOffset, nextZoom = zoom) {
+  if (!feedbackImage || nextZoom < 1) return { x: 0, y: 0 };
+  const scale = getCoverScale() * nextZoom;
+  const maxX = Math.max(0, (feedbackImage.naturalWidth * scale - REVIEW_AREA.width) / 2);
+  const maxY = Math.max(0, (feedbackImage.naturalHeight * scale - REVIEW_AREA.height) / 2);
+  return {
+    x: clamp(nextOffset.x, -maxX, maxX),
+    y: clamp(nextOffset.y, -maxY, maxY),
+  };
+}
+
+function draw() {
+  if (!templateReady) return;
+
+  context.clearRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(templateImage, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+
+  if (!feedbackImage) return;
+
+  const coverScale = getCoverScale();
+  const scale = coverScale * zoom;
+  const drawWidth = feedbackImage.naturalWidth * scale;
+  const drawHeight = feedbackImage.naturalHeight * scale;
+  const drawX = REVIEW_AREA.x + (REVIEW_AREA.width - drawWidth) / 2 + offset.x;
+  const drawY = REVIEW_AREA.y + (REVIEW_AREA.height - drawHeight) / 2 + offset.y;
+
+  context.save();
+  context.shadowColor = "rgba(28, 48, 35, 0.16)";
+  context.shadowBlur = 22;
+  context.shadowOffsetY = 8;
+  context.fillStyle = "#ffffff";
+  roundedRect(context, REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height, REVIEW_AREA.radius);
+  context.fill();
+  context.restore();
+
+  context.save();
+  roundedRect(context, REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height, REVIEW_AREA.radius);
+  context.clip();
+  context.fillStyle = "#ffffff";
+  context.fillRect(REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height);
+  context.drawImage(feedbackImage, drawX, drawY, drawWidth, drawHeight);
+  context.restore();
+
+  if (foregroundReady) {
+    context.drawImage(foregroundImage, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  }
+}
+
+function updateControls() {
+  const hasFeedback = Boolean(feedbackImage);
+  emptyUpload.classList.toggle("hidden", hasFeedback);
+  canvas.classList.toggle("is-editable", hasFeedback);
+  adjustGroup.classList.toggle("is-disabled", !hasFeedback);
+  zoomSlider.disabled = !hasFeedback;
+  fitButton.disabled = !hasFeedback;
+  fillButton.disabled = !hasFeedback;
+  downloadButton.disabled = !hasFeedback || !templateReady || !foregroundReady;
+  zoomSlider.value = String(zoom);
+  zoomValue.textContent = `${Math.round(zoom * 100)}% de ampliação`;
+  uploadLabel.textContent = hasFeedback ? "Trocar o print" : "Escolher da galeria";
+  gestureHint.innerHTML = hasFeedback
+    ? '<span aria-hidden="true">↔</span> Arrasta para posicionar · pinça para ampliar'
+    : '<span aria-hidden="true">↔</span> O print fica automaticamente a preencher o retângulo';
+}
+
+function loadFeedback(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    uploadError.textContent = "Escolhe uma imagem JPG, PNG ou screenshot.";
+    return;
+  }
+
+  uploadError.textContent = "";
+  uploadLabel.textContent = "A carregar…";
+  fileInputs.forEach((input) => { input.disabled = true; });
+
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(file);
+  const image = new Image();
+  image.decoding = "async";
+  image.onload = () => {
+    feedbackImage = image;
+    zoom = 1;
+    offset = { x: 0, y: 0 };
+    fileName.textContent = file.name;
+    fileInputs.forEach((input) => { input.disabled = false; input.value = ""; });
+    updateControls();
+    draw();
+  };
+  image.onerror = () => {
+    uploadError.textContent = "A imagem não abriu. Experimenta outro print.";
+    fileInputs.forEach((input) => { input.disabled = false; input.value = ""; });
+    updateControls();
+  };
+  image.src = objectUrl;
+}
+
+fileInputs.forEach((input) => {
+  input.addEventListener("change", (event) => loadFeedback(event.currentTarget.files?.[0]));
+});
+
+zoomSlider.addEventListener("input", () => {
+  zoom = Number(zoomSlider.value);
+  offset = constrainOffset(offset, zoom);
+  updateControls();
+  draw();
+});
+
+fitButton.addEventListener("click", () => {
+  if (!feedbackImage) return;
+  const containScale = Math.min(
+    REVIEW_AREA.width / feedbackImage.naturalWidth,
+    REVIEW_AREA.height / feedbackImage.naturalHeight,
+  );
+  zoom = clamp(containScale / getCoverScale(), 0.4, 1);
+  offset = { x: 0, y: 0 };
+  updateControls();
+  draw();
+});
+
+fillButton.addEventListener("click", () => {
+  zoom = 1;
+  offset = { x: 0, y: 0 };
+  updateControls();
+  draw();
+});
+
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+}
+
+function pointerDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (!feedbackImage) return;
+  canvas.setPointerCapture(event.pointerId);
+  const point = canvasPoint(event);
+  pointers.set(event.pointerId, point);
+
+  if (pointers.size === 1) {
+    dragStart = { ...point, offsetX: offset.x, offsetY: offset.y };
+    pinchStart = null;
+  } else if (pointers.size === 2) {
+    const points = Array.from(pointers.values());
+    pinchStart = { distance: pointerDistance(points[0], points[1]), zoom };
+    dragStart = null;
+  }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.set(event.pointerId, canvasPoint(event));
+
+  if (pointers.size === 2 && pinchStart) {
+    const points = Array.from(pointers.values());
+    zoom = clamp(
+      pinchStart.zoom * (pointerDistance(points[0], points[1]) / Math.max(pinchStart.distance, 1)),
+      0.65,
+      3,
+    );
+    offset = constrainOffset(offset, zoom);
+    updateControls();
+    draw();
+    return;
+  }
+
+  if (pointers.size === 1 && dragStart) {
+    const point = Array.from(pointers.values())[0];
+    const scale = OUTPUT_WIDTH / canvas.getBoundingClientRect().width;
+    offset = constrainOffset({
+      x: dragStart.offsetX + (point.x - dragStart.x) * scale,
+      y: dragStart.offsetY + (point.y - dragStart.y) * scale,
+    });
+    draw();
+  }
+});
+
+function endPointer(event) {
+  pointers.delete(event.pointerId);
+  if (pointers.size === 1) {
+    const remaining = Array.from(pointers.values())[0];
+    dragStart = { ...remaining, offsetX: offset.x, offsetY: offset.y };
+    pinchStart = null;
+  } else {
+    dragStart = null;
+    pinchStart = null;
+  }
+}
+
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+
+downloadButton.addEventListener("click", () => {
+  if (!feedbackImage) return;
+  downloadButton.disabled = true;
+  downloadLabel.textContent = "A preparar…";
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      downloadButton.disabled = false;
+      downloadLabel.textContent = "Descarregar imagem";
+      return;
+    }
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `feedback-cliente-${stamp}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    downloadLabel.textContent = "Imagem descarregada";
+    window.setTimeout(() => {
+      downloadButton.disabled = false;
+      downloadLabel.textContent = "Descarregar imagem";
+    }, 2200);
+  }, "image/jpeg", 0.96);
+});
+
+templateImage.decoding = "async";
+templateImage.onload = () => {
+  templateReady = true;
+  canvasLoading.classList.add("hidden");
+  updateControls();
+  draw();
+};
+templateImage.onerror = () => {
+  canvasLoading.textContent = "Não foi possível carregar a imagem base.";
+};
+templateImage.src = "assets/feedback-base.jpg";
+
+foregroundImage.decoding = "async";
+foregroundImage.onload = () => {
+  foregroundReady = true;
+  updateControls();
+  draw();
+};
+foregroundImage.src = "assets/bimby-foreground.png";
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("service-worker.js"));
+}
