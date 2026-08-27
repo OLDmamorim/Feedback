@@ -2,7 +2,7 @@
 
 const OUTPUT_WIDTH = 1024;
 const OUTPUT_HEIGHT = 1536;
-const REVIEW_AREA = { x: 258, y: 367, width: 674, height: 910, radius: 36 };
+const REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
 
 const canvas = document.querySelector("#previewCanvas");
 const context = canvas.getContext("2d", { alpha: false });
@@ -292,7 +292,7 @@ templateImage.onload = () => {
 templateImage.onerror = () => {
   canvasLoading.textContent = "Não foi possível carregar a imagem base.";
 };
-templateImage.src = "assets/feedback-base.jpg";
+templateImage.src = "assets/feedback-base-v3.jpg";
 
 foregroundImage.decoding = "async";
 foregroundImage.onload = () => {
@@ -300,7 +300,7 @@ foregroundImage.onload = () => {
   updateControls();
   draw();
 };
-foregroundImage.src = "assets/bimby-foreground.png";
+foregroundImage.src = "assets/bimby-foreground-v3.png";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("service-worker.js"));
