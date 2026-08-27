@@ -1,11 +1,28 @@
 "use strict";
 
-const BASE_WIDTH = 1024;
-const BASE_HEIGHT = 1536;
-const BASE_REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
 const FORMATS = {
-  instagram: { width: 1080, height: 1350, ratio: "4:5", fileLabel: "instagram" },
-  stories: { width: 1080, height: 1920, ratio: "9:16", fileLabel: "stories" },
+  instagram: {
+    width: 1080,
+    height: 1350,
+    ratio: "4:5",
+    fileLabel: "instagram",
+    baseWidth: 1024,
+    baseHeight: 1536,
+    reviewArea: { x: 395, y: 388, width: 578, height: 901, radius: 45 },
+    templateSrc: "assets/feedback-base-v3.jpg",
+    foregroundSrc: "assets/bimby-foreground-v3.png",
+  },
+  stories: {
+    width: 1080,
+    height: 1920,
+    ratio: "9:16",
+    fileLabel: "stories",
+    baseWidth: 864,
+    baseHeight: 1536,
+    reviewArea: { x: 315, y: 371, width: 500, height: 982, radius: 44 },
+    templateSrc: "assets/feedback-base-stories.jpg",
+    foregroundSrc: "assets/bimby-foreground-stories.png",
+  },
 };
 const COVER_OVERSCAN = 1.18;
 const MIN_VISIBLE_EDGE = 48;
@@ -29,11 +46,15 @@ const formatPill = document.querySelector("#formatPill");
 const formatButtons = Array.from(document.querySelectorAll("[data-format]"));
 const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
 
-const templateImage = new Image();
-const foregroundImage = new Image();
+const formatAssets = Object.fromEntries(
+  Object.keys(FORMATS).map((name) => [name, {
+    template: new Image(),
+    foreground: new Image(),
+    templateReady: false,
+    foregroundReady: false,
+  }]),
+);
 let feedbackImage = null;
-let templateReady = false;
-let foregroundReady = false;
 let currentFormat = "instagram";
 let outputWidth = FORMATS[currentFormat].width;
 let outputHeight = FORMATS[currentFormat].height;
@@ -60,9 +81,10 @@ function roundedRect(ctx, x, y, width, height, radius) {
 }
 
 function getBaseLayout() {
-  const scale = Math.min(outputWidth / BASE_WIDTH, outputHeight / BASE_HEIGHT);
-  const width = BASE_WIDTH * scale;
-  const height = BASE_HEIGHT * scale;
+  const format = FORMATS[currentFormat];
+  const scale = Math.min(outputWidth / format.baseWidth, outputHeight / format.baseHeight);
+  const width = format.baseWidth * scale;
+  const height = format.baseHeight * scale;
   return {
     scale,
     width,
@@ -73,13 +95,14 @@ function getBaseLayout() {
 }
 
 function getReviewArea() {
+  const sourceArea = FORMATS[currentFormat].reviewArea;
   const layout = getBaseLayout();
   return {
-    x: layout.x + BASE_REVIEW_AREA.x * layout.scale,
-    y: layout.y + BASE_REVIEW_AREA.y * layout.scale,
-    width: BASE_REVIEW_AREA.width * layout.scale,
-    height: BASE_REVIEW_AREA.height * layout.scale,
-    radius: BASE_REVIEW_AREA.radius * layout.scale,
+    x: layout.x + sourceArea.x * layout.scale,
+    y: layout.y + sourceArea.y * layout.scale,
+    width: sourceArea.width * layout.scale,
+    height: sourceArea.height * layout.scale,
+    radius: sourceArea.radius * layout.scale,
   };
 }
 
@@ -107,7 +130,8 @@ function constrainOffset(nextOffset, nextZoom = zoom) {
 }
 
 function draw() {
-  if (!templateReady) return;
+  const assets = formatAssets[currentFormat];
+  if (!assets.templateReady) return;
 
   const layout = getBaseLayout();
   const reviewArea = getReviewArea();
@@ -120,7 +144,7 @@ function draw() {
   background.addColorStop(1, "#eee8df");
   context.fillStyle = background;
   context.fillRect(0, 0, outputWidth, outputHeight);
-  context.drawImage(templateImage, layout.x, layout.y, layout.width, layout.height);
+  context.drawImage(assets.template, layout.x, layout.y, layout.width, layout.height);
 
   if (!feedbackImage) return;
 
@@ -148,20 +172,21 @@ function draw() {
   context.drawImage(feedbackImage, drawX, drawY, drawWidth, drawHeight);
   context.restore();
 
-  if (foregroundReady) {
-    context.drawImage(foregroundImage, layout.x, layout.y, layout.width, layout.height);
+  if (assets.foregroundReady) {
+    context.drawImage(assets.foreground, layout.x, layout.y, layout.width, layout.height);
   }
 }
 
 function updateControls() {
   const hasFeedback = Boolean(feedbackImage);
+  const assets = formatAssets[currentFormat];
   emptyUpload.classList.toggle("hidden", hasFeedback);
   canvas.classList.toggle("is-editable", hasFeedback);
   adjustGroup.classList.toggle("is-disabled", !hasFeedback);
   zoomSlider.disabled = !hasFeedback;
   fitButton.disabled = !hasFeedback;
   fillButton.disabled = !hasFeedback;
-  downloadButton.disabled = !hasFeedback || !templateReady || !foregroundReady;
+  downloadButton.disabled = !hasFeedback || !assets.templateReady || !assets.foregroundReady;
   zoomSlider.value = String(zoom);
   zoomValue.textContent = `${Math.round(zoom * 100)}% de ampliação`;
   uploadLabel.textContent = hasFeedback ? "Trocar o print" : "Escolher da galeria";
@@ -193,6 +218,8 @@ function setFormat(formatName) {
   outputHeight = FORMATS[currentFormat].height;
   canvas.width = outputWidth;
   canvas.height = outputHeight;
+  canvasLoading.textContent = "A preparar a imagem…";
+  canvasLoading.classList.toggle("hidden", formatAssets[currentFormat].templateReady);
 
   const nextArea = getReviewArea();
   if (feedbackImage) {
@@ -374,27 +401,32 @@ downloadButton.addEventListener("click", () => {
   }, "image/jpeg", 0.96);
 });
 
+Object.entries(FORMATS).forEach(([name, format]) => {
+  const assets = formatAssets[name];
+  assets.template.decoding = "async";
+  assets.template.onload = () => {
+    assets.templateReady = true;
+    if (currentFormat === name) canvasLoading.classList.add("hidden");
+    updateControls();
+    draw();
+  };
+  assets.template.onerror = () => {
+    if (currentFormat === name) {
+      canvasLoading.textContent = "Não foi possível carregar a imagem base.";
+    }
+  };
+  assets.template.src = format.templateSrc;
+
+  assets.foreground.decoding = "async";
+  assets.foreground.onload = () => {
+    assets.foregroundReady = true;
+    updateControls();
+    draw();
+  };
+  assets.foreground.src = format.foregroundSrc;
+});
+
 setFormat(currentFormat);
-
-templateImage.decoding = "async";
-templateImage.onload = () => {
-  templateReady = true;
-  canvasLoading.classList.add("hidden");
-  updateControls();
-  draw();
-};
-templateImage.onerror = () => {
-  canvasLoading.textContent = "Não foi possível carregar a imagem base.";
-};
-templateImage.src = "assets/feedback-base-v3.jpg";
-
-foregroundImage.decoding = "async";
-foregroundImage.onload = () => {
-  foregroundReady = true;
-  updateControls();
-  draw();
-};
-foregroundImage.src = "assets/bimby-foreground-v3.png";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("service-worker.js"));

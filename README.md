@@ -7,7 +7,7 @@ Aplicação móvel para criar publicações verticais com feedbacks de clientes.
 - Escolha direta de uma imagem da galeria do telemóvel.
 - Preenchimento automático de toda a moldura do comentário.
 - Moldura deslocada para a direita para manter o texto livre da Bimby.
-- Formatos prontos para Instagram (1080 × 1350) e Stories (1080 × 1920).
+- Bases próprias para Instagram (1080 × 1350) e Stories (1080 × 1920).
 - Reposicionamento por arrasto e ampliação com gesto de pinça.
 - Opções **Ver inteiro** e **Preencher**.
 - Exportação final em JPG, com 1024 × 1536 píxeis.
