@@ -6,22 +6,22 @@ const FORMATS = {
     height: 1350,
     ratio: "4:5",
     fileLabel: "instagram",
-    baseWidth: 1024,
-    baseHeight: 1536,
-    reviewArea: { x: 395, y: 388, width: 578, height: 901, radius: 45 },
-    templateSrc: "assets/feedback-base-v3.jpg",
-    foregroundSrc: "assets/bimby-foreground-v3.png",
+    baseWidth: 1080,
+    baseHeight: 1350,
+    reviewArea: { x: 417, y: 341, width: 609, height: 792, radius: 40 },
+    templateSrc: "assets/feedback-base-instagram-v2.jpg",
+    foregroundSrc: "assets/bimby-foreground-instagram-v2.png",
   },
   stories: {
     width: 1080,
     height: 1920,
     ratio: "9:16",
     fileLabel: "stories",
-    baseWidth: 864,
-    baseHeight: 1536,
-    reviewArea: { x: 315, y: 371, width: 500, height: 982, radius: 44 },
-    templateSrc: "assets/feedback-base-stories.jpg",
-    foregroundSrc: "assets/bimby-foreground-stories.png",
+    baseWidth: 1080,
+    baseHeight: 1920,
+    reviewArea: { x: 394, y: 464, width: 625, height: 1228, radius: 55 },
+    templateSrc: "assets/feedback-base-stories-v2.jpg",
+    foregroundSrc: "assets/bimby-foreground-stories-v2.png",
   },
 };
 const COVER_OVERSCAN = 1.18;
@@ -131,7 +131,11 @@ function constrainOffset(nextOffset, nextZoom = zoom) {
 
 function draw() {
   const assets = formatAssets[currentFormat];
-  if (!assets.templateReady) return;
+  if (!assets.templateReady) {
+    context.fillStyle = "#f2ece4";
+    context.fillRect(0, 0, outputWidth, outputHeight);
+    return;
+  }
 
   const layout = getBaseLayout();
   const reviewArea = getReviewArea();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "feedbacks-v7";
+const CACHE_NAME = "feedbacks-v8";
 const APP_FILES = [
   "./",
   "index.html",
@@ -6,10 +6,10 @@ const APP_FILES = [
   "app.js",
   "manifest.webmanifest",
   "assets/app-icon.svg",
-  "assets/feedback-base-v3.jpg",
-  "assets/bimby-foreground-v3.png",
-  "assets/feedback-base-stories.jpg",
-  "assets/bimby-foreground-stories.png"
+  "assets/feedback-base-instagram-v2.jpg",
+  "assets/bimby-foreground-instagram-v2.png",
+  "assets/feedback-base-stories-v2.jpg",
+  "assets/bimby-foreground-stories-v2.png"
 ];
 
 self.addEventListener("install", (event) => {
