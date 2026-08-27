@@ -3,6 +3,7 @@
 const OUTPUT_WIDTH = 1024;
 const OUTPUT_HEIGHT = 1536;
 const REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
+const COVER_OVERSCAN = 1.18;
 
 const canvas = document.querySelector("#previewCanvas");
 const context = canvas.getContext("2d", { alpha: false });
@@ -53,11 +54,11 @@ function getCoverScale() {
   return Math.max(
     REVIEW_AREA.width / feedbackImage.naturalWidth,
     REVIEW_AREA.height / feedbackImage.naturalHeight,
-  );
+  ) * COVER_OVERSCAN;
 }
 
 function constrainOffset(nextOffset, nextZoom = zoom) {
-  if (!feedbackImage || nextZoom < 1) return { x: 0, y: 0 };
+  if (!feedbackImage) return { x: 0, y: 0 };
   const scale = getCoverScale() * nextZoom;
   const maxX = Math.max(0, (feedbackImage.naturalWidth * scale - REVIEW_AREA.width) / 2);
   const maxY = Math.max(0, (feedbackImage.naturalHeight * scale - REVIEW_AREA.height) / 2);
@@ -119,7 +120,7 @@ function updateControls() {
   zoomValue.textContent = `${Math.round(zoom * 100)}% de ampliação`;
   uploadLabel.textContent = hasFeedback ? "Trocar o print" : "Escolher da galeria";
   gestureHint.innerHTML = hasFeedback
-    ? '<span aria-hidden="true">↔</span> Arrasta para posicionar · pinça para ampliar'
+    ? '<span aria-hidden="true">↔</span> Arrasta em qualquer direção · pinça para ampliar'
     : '<span aria-hidden="true">↔</span> O print fica automaticamente a preencher o retângulo';
 }
 
@@ -195,6 +196,7 @@ function pointerDistance(a, b) {
 
 canvas.addEventListener("pointerdown", (event) => {
   if (!feedbackImage) return;
+  event.preventDefault();
   canvas.setPointerCapture(event.pointerId);
   const point = canvasPoint(event);
   pointers.set(event.pointerId, point);
@@ -211,6 +213,7 @@ canvas.addEventListener("pointerdown", (event) => {
 
 canvas.addEventListener("pointermove", (event) => {
   if (!pointers.has(event.pointerId)) return;
+  event.preventDefault();
   pointers.set(event.pointerId, canvasPoint(event));
 
   if (pointers.size === 2 && pinchStart) {
