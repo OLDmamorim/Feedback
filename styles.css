@@ -112,6 +112,59 @@ input {
   min-width: 0;
 }
 
+.format-selector {
+  display: grid;
+  width: min(100%, 360px);
+  margin: 0 auto 12px;
+  padding: 4px;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  border: 1px solid rgba(24, 61, 45, 0.1);
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: 0 8px 24px rgba(42, 62, 49, 0.07);
+}
+
+.format-option {
+  display: flex;
+  min-height: 52px;
+  padding: 8px 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: #536358;
+  cursor: pointer;
+  font: inherit;
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.format-option strong {
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+.format-option span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.76;
+}
+
+.format-option.is-active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 7px 16px rgba(24, 61, 45, 0.2);
+}
+
+.format-option:focus-visible {
+  outline: 3px solid rgba(24, 61, 45, 0.22);
+  outline-offset: 2px;
+}
+
 .section-heading {
   display: flex;
   width: min(100%, 360px);
@@ -146,9 +199,10 @@ input {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   user-select: none;
   -webkit-user-select: none;
+  transition: aspect-ratio 180ms ease;
 }
 
 .canvas-shell canvas.is-editable {

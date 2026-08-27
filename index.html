@@ -29,16 +29,37 @@
 
       <section class="workspace" aria-label="Criador de imagens de feedback">
         <div class="preview-column">
+          <div class="format-selector" role="group" aria-label="Formato da publicação">
+            <button
+              class="format-option is-active"
+              type="button"
+              data-format="instagram"
+              aria-pressed="true"
+            >
+              <strong>Instagram</strong>
+              <span>Publicação · 4:5</span>
+            </button>
+            <button
+              class="format-option"
+              type="button"
+              data-format="stories"
+              aria-pressed="false"
+            >
+              <strong>Stories</strong>
+              <span>Ecrã inteiro · 9:16</span>
+            </button>
+          </div>
+
           <div class="section-heading">
             <span>Pré-visualização</span>
-            <span class="format-pill">Vertical · 2:3</span>
+            <span id="formatPill" class="format-pill">1080 × 1350 · 4:5</span>
           </div>
 
           <div class="canvas-shell">
             <canvas
               id="previewCanvas"
-              width="1024"
-              height="1536"
+              width="1080"
+              height="1350"
               aria-label="Pré-visualização da publicação"
             ></canvas>
 

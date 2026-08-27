@@ -1,8 +1,12 @@
 "use strict";
 
-const OUTPUT_WIDTH = 1024;
-const OUTPUT_HEIGHT = 1536;
-const REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
+const BASE_WIDTH = 1024;
+const BASE_HEIGHT = 1536;
+const BASE_REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
+const FORMATS = {
+  instagram: { width: 1080, height: 1350, ratio: "4:5", fileLabel: "instagram" },
+  stories: { width: 1080, height: 1920, ratio: "9:16", fileLabel: "stories" },
+};
 const COVER_OVERSCAN = 1.18;
 const MIN_VISIBLE_EDGE = 48;
 
@@ -21,6 +25,8 @@ const fitButton = document.querySelector("#fitButton");
 const fillButton = document.querySelector("#fillButton");
 const downloadButton = document.querySelector("#downloadButton");
 const downloadLabel = document.querySelector("#downloadLabel");
+const formatPill = document.querySelector("#formatPill");
+const formatButtons = Array.from(document.querySelectorAll("[data-format]"));
 const fileInputs = Array.from(document.querySelectorAll('input[type="file"]'));
 
 const templateImage = new Image();
@@ -28,6 +34,9 @@ const foregroundImage = new Image();
 let feedbackImage = null;
 let templateReady = false;
 let foregroundReady = false;
+let currentFormat = "instagram";
+let outputWidth = FORMATS[currentFormat].width;
+let outputHeight = FORMATS[currentFormat].height;
 let zoom = 1;
 let offset = { x: 0, y: 0 };
 let objectUrl = null;
@@ -50,20 +59,47 @@ function roundedRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
+function getBaseLayout() {
+  const scale = Math.min(outputWidth / BASE_WIDTH, outputHeight / BASE_HEIGHT);
+  const width = BASE_WIDTH * scale;
+  const height = BASE_HEIGHT * scale;
+  return {
+    scale,
+    width,
+    height,
+    x: (outputWidth - width) / 2,
+    y: (outputHeight - height) / 2,
+  };
+}
+
+function getReviewArea() {
+  const layout = getBaseLayout();
+  return {
+    x: layout.x + BASE_REVIEW_AREA.x * layout.scale,
+    y: layout.y + BASE_REVIEW_AREA.y * layout.scale,
+    width: BASE_REVIEW_AREA.width * layout.scale,
+    height: BASE_REVIEW_AREA.height * layout.scale,
+    radius: BASE_REVIEW_AREA.radius * layout.scale,
+  };
+}
+
 function getCoverScale() {
   if (!feedbackImage) return 1;
+  const reviewArea = getReviewArea();
   return Math.max(
-    REVIEW_AREA.width / feedbackImage.naturalWidth,
-    REVIEW_AREA.height / feedbackImage.naturalHeight,
+    reviewArea.width / feedbackImage.naturalWidth,
+    reviewArea.height / feedbackImage.naturalHeight,
   ) * COVER_OVERSCAN;
 }
 
 function constrainOffset(nextOffset, nextZoom = zoom) {
   if (!feedbackImage) return { x: 0, y: 0 };
+  const reviewArea = getReviewArea();
   const scale = getCoverScale() * nextZoom;
   const drawWidth = feedbackImage.naturalWidth * scale;
-  const maxX = Math.max(0, (REVIEW_AREA.width + drawWidth) / 2 - MIN_VISIBLE_EDGE);
-  const maxY = Math.max(0, (feedbackImage.naturalHeight * scale - REVIEW_AREA.height) / 2);
+  const minVisibleEdge = MIN_VISIBLE_EDGE * getBaseLayout().scale;
+  const maxX = Math.max(0, (reviewArea.width + drawWidth) / 2 - minVisibleEdge);
+  const maxY = Math.max(0, (feedbackImage.naturalHeight * scale - reviewArea.height) / 2);
   return {
     x: clamp(nextOffset.x, -maxX, maxX),
     y: clamp(nextOffset.y, -maxY, maxY),
@@ -73,10 +109,18 @@ function constrainOffset(nextOffset, nextZoom = zoom) {
 function draw() {
   if (!templateReady) return;
 
-  context.clearRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  const layout = getBaseLayout();
+  const reviewArea = getReviewArea();
+  context.clearRect(0, 0, outputWidth, outputHeight);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
-  context.drawImage(templateImage, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+
+  const background = context.createLinearGradient(0, 0, 0, outputHeight);
+  background.addColorStop(0, "#f5f0e9");
+  background.addColorStop(1, "#eee8df");
+  context.fillStyle = background;
+  context.fillRect(0, 0, outputWidth, outputHeight);
+  context.drawImage(templateImage, layout.x, layout.y, layout.width, layout.height);
 
   if (!feedbackImage) return;
 
@@ -84,28 +128,28 @@ function draw() {
   const scale = coverScale * zoom;
   const drawWidth = feedbackImage.naturalWidth * scale;
   const drawHeight = feedbackImage.naturalHeight * scale;
-  const drawX = REVIEW_AREA.x + (REVIEW_AREA.width - drawWidth) / 2 + offset.x;
-  const drawY = REVIEW_AREA.y + (REVIEW_AREA.height - drawHeight) / 2 + offset.y;
+  const drawX = reviewArea.x + (reviewArea.width - drawWidth) / 2 + offset.x;
+  const drawY = reviewArea.y + (reviewArea.height - drawHeight) / 2 + offset.y;
 
   context.save();
   context.shadowColor = "rgba(28, 48, 35, 0.16)";
-  context.shadowBlur = 22;
-  context.shadowOffsetY = 8;
+  context.shadowBlur = 22 * layout.scale;
+  context.shadowOffsetY = 8 * layout.scale;
   context.fillStyle = "#ffffff";
-  roundedRect(context, REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height, REVIEW_AREA.radius);
+  roundedRect(context, reviewArea.x, reviewArea.y, reviewArea.width, reviewArea.height, reviewArea.radius);
   context.fill();
   context.restore();
 
   context.save();
-  roundedRect(context, REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height, REVIEW_AREA.radius);
+  roundedRect(context, reviewArea.x, reviewArea.y, reviewArea.width, reviewArea.height, reviewArea.radius);
   context.clip();
   context.fillStyle = "#ffffff";
-  context.fillRect(REVIEW_AREA.x, REVIEW_AREA.y, REVIEW_AREA.width, REVIEW_AREA.height);
+  context.fillRect(reviewArea.x, reviewArea.y, reviewArea.width, reviewArea.height);
   context.drawImage(feedbackImage, drawX, drawY, drawWidth, drawHeight);
   context.restore();
 
   if (foregroundReady) {
-    context.drawImage(foregroundImage, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+    context.drawImage(foregroundImage, layout.x, layout.y, layout.width, layout.height);
   }
 }
 
@@ -125,6 +169,47 @@ function updateControls() {
     ? '<span aria-hidden="true">↔</span> Arrasta livremente · a moldura corta o excedente'
     : '<span aria-hidden="true">↔</span> O print fica automaticamente a preencher o retângulo';
 }
+
+function updateFormatUI() {
+  const format = FORMATS[currentFormat];
+  const reviewArea = getReviewArea();
+  formatPill.textContent = `${format.width} × ${format.height} · ${format.ratio}`;
+  canvas.style.aspectRatio = `${format.width} / ${format.height}`;
+  emptyUpload.style.left = `${((reviewArea.x + reviewArea.width / 2) / outputWidth) * 100}%`;
+  emptyUpload.style.top = `${((reviewArea.y + reviewArea.height / 2) / outputHeight) * 100}%`;
+
+  formatButtons.forEach((button) => {
+    const isActive = button.dataset.format === currentFormat;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+function setFormat(formatName) {
+  if (!FORMATS[formatName]) return;
+  const previousArea = getReviewArea();
+  currentFormat = formatName;
+  outputWidth = FORMATS[currentFormat].width;
+  outputHeight = FORMATS[currentFormat].height;
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+
+  const nextArea = getReviewArea();
+  if (feedbackImage) {
+    offset = constrainOffset({
+      x: offset.x * (nextArea.width / previousArea.width),
+      y: offset.y * (nextArea.height / previousArea.height),
+    }, zoom);
+  }
+
+  updateFormatUI();
+  updateControls();
+  draw();
+}
+
+formatButtons.forEach((button) => {
+  button.addEventListener("click", () => setFormat(button.dataset.format));
+});
 
 function loadFeedback(file) {
   if (!file || !file.type.startsWith("image/")) {
@@ -170,9 +255,10 @@ zoomSlider.addEventListener("input", () => {
 
 fitButton.addEventListener("click", () => {
   if (!feedbackImage) return;
+  const reviewArea = getReviewArea();
   const containScale = Math.min(
-    REVIEW_AREA.width / feedbackImage.naturalWidth,
-    REVIEW_AREA.height / feedbackImage.naturalHeight,
+    reviewArea.width / feedbackImage.naturalWidth,
+    reviewArea.height / feedbackImage.naturalHeight,
   );
   zoom = clamp(containScale / getCoverScale(), 0.4, 1);
   offset = { x: 0, y: 0 };
@@ -233,7 +319,7 @@ canvas.addEventListener("pointermove", (event) => {
 
   if (pointers.size === 1 && dragStart) {
     const point = Array.from(pointers.values())[0];
-    const scale = OUTPUT_WIDTH / canvas.getBoundingClientRect().width;
+    const scale = outputWidth / canvas.getBoundingClientRect().width;
     offset = constrainOffset({
       x: dragStart.offsetX + (point.x - dragStart.x) * scale,
       y: dragStart.offsetY + (point.y - dragStart.y) * scale,
@@ -270,10 +356,11 @@ downloadButton.addEventListener("click", () => {
     }
 
     const stamp = new Date().toISOString().slice(0, 10);
+    const format = FORMATS[currentFormat];
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `feedback-cliente-${stamp}.jpg`;
+    link.download = `feedback-${format.fileLabel}-${stamp}.jpg`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -286,6 +373,8 @@ downloadButton.addEventListener("click", () => {
     }, 2200);
   }, "image/jpeg", 0.96);
 });
+
+setFormat(currentFormat);
 
 templateImage.decoding = "async";
 templateImage.onload = () => {
