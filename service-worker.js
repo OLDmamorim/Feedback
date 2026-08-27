@@ -1,4 +1,4 @@
-const CACHE_NAME = "feedbacks-v4";
+const CACHE_NAME = "feedbacks-v5";
 const APP_FILES = [
   "./",
   "index.html",

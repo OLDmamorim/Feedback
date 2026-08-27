@@ -4,6 +4,7 @@ const OUTPUT_WIDTH = 1024;
 const OUTPUT_HEIGHT = 1536;
 const REVIEW_AREA = { x: 395, y: 388, width: 578, height: 901, radius: 45 };
 const COVER_OVERSCAN = 1.18;
+const MIN_VISIBLE_EDGE = 48;
 
 const canvas = document.querySelector("#previewCanvas");
 const context = canvas.getContext("2d", { alpha: false });
@@ -60,7 +61,8 @@ function getCoverScale() {
 function constrainOffset(nextOffset, nextZoom = zoom) {
   if (!feedbackImage) return { x: 0, y: 0 };
   const scale = getCoverScale() * nextZoom;
-  const maxX = Math.max(0, (feedbackImage.naturalWidth * scale - REVIEW_AREA.width) / 2);
+  const drawWidth = feedbackImage.naturalWidth * scale;
+  const maxX = Math.max(0, (REVIEW_AREA.width + drawWidth) / 2 - MIN_VISIBLE_EDGE);
   const maxY = Math.max(0, (feedbackImage.naturalHeight * scale - REVIEW_AREA.height) / 2);
   return {
     x: clamp(nextOffset.x, -maxX, maxX),
@@ -120,7 +122,7 @@ function updateControls() {
   zoomValue.textContent = `${Math.round(zoom * 100)}% de ampliação`;
   uploadLabel.textContent = hasFeedback ? "Trocar o print" : "Escolher da galeria";
   gestureHint.innerHTML = hasFeedback
-    ? '<span aria-hidden="true">↔</span> Arrasta em qualquer direção · pinça para ampliar'
+    ? '<span aria-hidden="true">↔</span> Arrasta livremente · a moldura corta o excedente'
     : '<span aria-hidden="true">↔</span> O print fica automaticamente a preencher o retângulo';
 }
 
